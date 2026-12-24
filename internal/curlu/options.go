@@ -31,6 +31,7 @@ type Options struct {
 	UTLSHello           utls.ClientHelloID
 	UTLSCiphers         []uint16
 	UTLSVersions        []uint16
+	UTLSSigAlgs         []utls.SignatureScheme
 	UTLSExtensions      []uint16
 	UTLSHelloList       bool
 	UTLSInfo            bool
@@ -151,6 +152,17 @@ func ParseArgs(args []string) (Options, error) {
 					return opts, fmt.Errorf("option --%s: %w", name, err)
 				}
 				opts.UTLSVersions = append(opts.UTLSVersions, version)
+			case "utls-sigalg-append":
+				var err error
+				value, i, err = optionArgument(args, i, name, value, hasValue)
+				if err != nil {
+					return opts, err
+				}
+				id, err := parseHexID("signature scheme", value)
+				if err != nil {
+					return opts, fmt.Errorf("option --%s: %w", name, err)
+				}
+				opts.UTLSSigAlgs = append(opts.UTLSSigAlgs, utls.SignatureScheme(id))
 			case "utls-ext-append":
 				var err error
 				value, i, err = optionArgument(args, i, name, value, hasValue)
@@ -306,6 +318,9 @@ func ParseArgs(args []string) (Options, error) {
 	}
 	if len(opts.UTLSVersions) > 0 && (opts.UTLSExtNone || opts.UTLSHello.Client == "") {
 		return opts, fmt.Errorf("option --utls-version-append requires --utls-hello and cannot be combined with --utls-ext-none")
+	}
+	if opts.UTLSExtNone && len(opts.UTLSSigAlgs) > 0 {
+		return opts, fmt.Errorf("option --utls-sigalg-append cannot be combined with --utls-ext-none")
 	}
 	if len(opts.UTLSExtensions) > 0 && (opts.UTLSExtNone || opts.UTLSHello.Client == "") {
 		return opts, fmt.Errorf("option --utls-ext-append requires --utls-hello and cannot be combined with --utls-ext-none")
