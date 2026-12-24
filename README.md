@@ -40,6 +40,7 @@ is enough. curlu accepts the argv Test::Nginx generates (`-i -H -sS
 - `--utls-hello-list` — List supported uTLS ClientHello IDs
 - `--utls-cipher-append <0xNNNN>` — Append a cipher ID (repeatable)
 - `--utls-version-append <0xNNNN>` — Append a `supported_versions` ID (repeatable)
+- `--utls-sigalg-append <0xNNNN>` — Append a `signature_algorithms` ID (repeatable)
 - `--utls-ext-append <0xNNNN>` — Append an empty extension (repeatable)
 - `--utls-alpn-hex <hex>` — Set the first ALPN protocol from even-length hex
 - `--utls-alpn-none` — Omit the ALPN extension
@@ -111,6 +112,11 @@ implement, the handshake fails.
 `supported_versions` extension, keeping order and duplicates. It needs
 `--utls-hello` and cannot be combined with `--utls-ext-none`. The server
 still negotiates one of the parrot's own versions.
+
+`--utls-sigalg-append 0xNNNN` appends a signature scheme ID to the
+ClientHello's `signature_algorithms` extension, keeping order and duplicates.
+It works with `HelloGolang` and presets that offer `signature_algorithms`.
+It cannot be combined with `--utls-ext-none`.
 
 `--utls-ext-append 0xNNNN` adds an empty extension with that ID to the
 parrot's ClientHello, keeping order and duplicates. Added extensions go

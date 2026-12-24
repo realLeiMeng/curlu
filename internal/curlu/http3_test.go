@@ -363,6 +363,7 @@ func TestHTTP3InvalidCombinations(t *testing.T) {
 		{"--http3-only", "--http2-prior-knowledge", "https://127.0.0.1/"},
 		{"--http3-only", "--utls-hello", "HelloChrome_120", "https://127.0.0.1/"},
 		{"--http3-only", "--utls-alpn-none", "https://127.0.0.1/"},
+		{"--http3-only", "--utls-sigalg-append", "0x0a0a", "https://127.0.0.1/"},
 		{"--http3-only", "--ja4t", "64240_2-4-8-1-3_1460_7", "https://127.0.0.1/"},
 	}
 	for _, args := range cases {

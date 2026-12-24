@@ -592,6 +592,41 @@ func TestUTLSVersionAppendExtendsSupportedVersions(t *testing.T) {
 	}
 }
 
+func TestUTLSSigAlgAppendSendsSignatureSchemes(t *testing.T) {
+	hello := make(chan []tls.SignatureScheme, 1)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "ok")
+	}))
+	server.TLS = &tls.Config{
+		GetConfigForClient: func(info *tls.ClientHelloInfo) (*tls.Config, error) {
+			hello <- info.SignatureSchemes
+			return nil, nil
+		},
+	}
+	server.StartTLS()
+	defer server.Close()
+
+	for _, preset := range []string{"HelloGolang", "HelloFirefox_55"} {
+		t.Run(preset, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := Run([]string{
+				"-sk", "--max-time", "5", "--utls-hello", preset,
+				"--utls-sigalg-append", "0x0a0a", "--utls-sigalg-append", "0x0afa",
+				"--utls-sigalg-append", "0xfafa", "--utls-sigalg-append", "0x0afa",
+				server.URL,
+			}, &stdout, &stderr, "test")
+			if code != 0 {
+				t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+			}
+			got := <-hello
+			want := []tls.SignatureScheme{0x0a0a, 0x0afa, 0xfafa, 0x0afa}
+			if len(got) <= len(want) || !reflect.DeepEqual(got[len(got)-len(want):], want) {
+				t.Fatalf("signature schemes = %#04x, want preset schemes followed by %#04x", got, want)
+			}
+		})
+	}
+}
+
 func TestUTLSExtAppendSendsExtensions(t *testing.T) {
 	hello := make(chan *tls.ClientHelloInfo, 1)
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -716,6 +751,7 @@ func TestUTLSOptionsRequireHTTPS(t *testing.T) {
 	for _, args := range [][]string{
 		{"--utls-hello", "HelloChrome_102", "http://example.test/"},
 		{"--utls-cipher-append", "0x1234", "http://example.test/"},
+		{"--utls-sigalg-append", "0x0a0a", "http://example.test/"},
 		{"--utls-info", "http://example.test/"},
 		{"--utls-alpn-hex", "68", "http://example.test/"},
 		{"--utls-alpn-none", "http://example.test/"},

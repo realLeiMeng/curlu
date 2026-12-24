@@ -126,6 +126,9 @@ func handshakeUTLS(conn net.Conn, opts Options, serverName string, stderr io.Wri
 			return nil, "", fail(35, "TLS handshake failed: %v", err)
 		}
 		tlsConn.HandshakeState.Hello.CipherSuites = append(tlsConn.HandshakeState.Hello.CipherSuites, opts.UTLSCiphers...)
+		if err := appendSignatureAlgorithms(tlsConn, opts.UTLSSigAlgs); err != nil {
+			return nil, "", fail(35, "TLS handshake failed: %v", err)
+		}
 		if helloID != utls.HelloGolang {
 			applyParrotALPN(tlsConn, opts)
 			appendParrotVersions(tlsConn, opts.UTLSVersions)
@@ -185,11 +188,12 @@ func isCertVerifyError(err error) bool {
 }
 
 func utlsOptionsSet(opts Options) bool {
-	return opts.UTLSHello.Client != "" || len(opts.UTLSCiphers) > 0 || len(opts.UTLSVersions) > 0 || len(opts.UTLSExtensions) > 0 || opts.UTLSInfo || opts.UTLSALPNNone || opts.UTLSALPN != "" || opts.UTLSExtNone
+	return opts.UTLSHello.Client != "" || utlsMutatesHello(opts) || opts.UTLSExtNone
 }
 
 func utlsMutatesHello(opts Options) bool {
-	return len(opts.UTLSCiphers) > 0 || len(opts.UTLSVersions) > 0 || len(opts.UTLSExtensions) > 0 || opts.UTLSInfo || opts.UTLSALPNNone || opts.UTLSALPN != ""
+	return len(opts.UTLSCiphers) > 0 || len(opts.UTLSVersions) > 0 || len(opts.UTLSSigAlgs) > 0 ||
+		len(opts.UTLSExtensions) > 0 || opts.UTLSInfo || opts.UTLSALPNNone || opts.UTLSALPN != ""
 }
 
 // noExtensionsConn replaces base with a client that sends base's cipher
@@ -270,6 +274,27 @@ func appendParrotVersions(tlsConn *utls.UConn, versions []uint16) {
 		tlsConn.HandshakeState.Hello.SupportedVersions = sv.Versions
 		return
 	}
+}
+
+func appendSignatureAlgorithms(tlsConn *utls.UConn, schemes []utls.SignatureScheme) error {
+	if len(schemes) == 0 {
+		return nil
+	}
+	hello := tlsConn.HandshakeState.Hello
+	if tlsConn.ClientHelloID == utls.HelloGolang {
+		hello.SupportedSignatureAlgorithms = slices.Concat(hello.SupportedSignatureAlgorithms, schemes)
+		return nil
+	}
+	for _, ext := range tlsConn.Extensions {
+		sigalgs, ok := ext.(*utls.SignatureAlgorithmsExtension)
+		if !ok {
+			continue
+		}
+		sigalgs.SupportedSignatureAlgorithms = append(sigalgs.SupportedSignatureAlgorithms, schemes...)
+		hello.SupportedSignatureAlgorithms = sigalgs.SupportedSignatureAlgorithms
+		return nil
+	}
+	return fmt.Errorf("selected ClientHello has no signature_algorithms extension")
 }
 
 // appendParrotExtensions adds an empty extension per ID, keeping order and
